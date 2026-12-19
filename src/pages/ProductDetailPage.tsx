@@ -9,7 +9,14 @@ import {
   formatBdt,
   formatDateShort,
   localized,
+  safeUrl,
 } from '../lib/format.ts';
+import {
+  getStaticProductBySlug,
+  isJsonResponse,
+  isStaticMode,
+  STATIC_PRODUCTS,
+} from '../lib/staticCatalog.ts';
 import type { ProductItem, ProductPageSettings, ReviewItem } from '../types.ts';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { ProductCard } from '../components/ProductCard.tsx';
@@ -79,10 +86,39 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
       setSelectedImageIdx(0);
       setManualGalleryPick(false);
       setQty(1);
+      const applyFallback = () => {
+        const fb = getStaticProductBySlug(slug);
+        if (!active) return;
+        setProduct(fb.product);
+        setReviews(fb.reviews);
+        setRelated(fb.related);
+        setSelectedVariantId(fb.product?.variants?.[0]?.id ?? null);
+        if (fb.product) {
+          document.title = fb.product.seoTitle || `${fb.product.nameEn} — RAJIN BAZAR`;
+          pushRecentlyViewedSlug(fb.product.slug);
+        }
+        const recentSlugs = getRecentlyViewedSlugs().filter((s) => s !== slug).slice(0, 4);
+        if (recentSlugs.length) {
+          setRecentProducts(
+            recentSlugs
+              .map((rs) => STATIC_PRODUCTS.find((p) => p.slug === rs))
+              .filter((p): p is ProductItem => Boolean(p)),
+          );
+        }
+      };
+
       try {
+        if (isStaticMode()) {
+          applyFallback();
+          return;
+        }
         const res = await fetch(`/api/products/${encodeURIComponent(slug)}`);
-        if (!res.ok) {
-          if (active) setProduct(null);
+        if (!isJsonResponse(res)) {
+          if (res.status === 404 && (res.headers.get('content-type') || '').includes('application/json')) {
+            if (active) setProduct(null);
+            return;
+          }
+          applyFallback();
           return;
         }
         const data = await res.json();
@@ -98,18 +134,20 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
         const recentSlugs = getRecentlyViewedSlugs().filter((s) => s !== slug).slice(0, 4);
         if (recentSlugs.length) {
           const allRes = await fetch('/api/products?limit=24');
-          const allData = await allRes.json();
-          if (active) {
-            const list: ProductItem[] = allData.products ?? [];
-            setRecentProducts(
-              recentSlugs
-                .map((rs) => list.find((p) => p.slug === rs))
-                .filter((p): p is ProductItem => Boolean(p)),
-            );
+          if (isJsonResponse(allRes)) {
+            const allData = await allRes.json();
+            if (active) {
+              const list: ProductItem[] = allData.products ?? [];
+              setRecentProducts(
+                recentSlugs
+                  .map((rs) => list.find((p) => p.slug === rs))
+                  .filter((p): p is ProductItem => Boolean(p)),
+              );
+            }
           }
         }
-      } catch (err) {
-        console.error('PDP error:', err);
+      } catch {
+        applyFallback();
       } finally {
         if (active) setLoading(false);
       }
@@ -464,9 +502,9 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
               <div className="pt-2 flex items-center gap-3 text-sm text-[#4B5563]">
                 <span className="font-medium text-[#6B7280]">Brand:</span>
                 <div className="inline-flex items-center gap-2">
-                  {product.brandLogoUrl && (
+                  {product.brandLogoUrl && safeUrl(product.brandLogoUrl) && (
                     <img
-                      src={product.brandLogoUrl}
+                      src={safeUrl(product.brandLogoUrl)}
                       alt={product.brandName || 'Brand logo'}
                       className="h-8 max-w-[120px] object-contain rounded border border-[#E5E7EB] bg-white px-1.5 py-0.5"
                     />

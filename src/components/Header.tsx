@@ -11,6 +11,11 @@ import {
 import { useStore } from '../context/StoreContext.tsx';
 import { effectivePrice, formatBdt, localized } from '../lib/format.ts';
 import { SafeImage } from './SafeImage.tsx';
+import {
+  getStaticSuggestions,
+  isJsonResponse,
+  isStaticMode,
+} from '../lib/staticCatalog.ts';
 
 interface Suggestion {
   id: number;
@@ -56,13 +61,20 @@ export const Header: React.FC = () => {
       return;
     }
     const timer = setTimeout(async () => {
+      if (isStaticMode()) {
+        setSuggestions(getStaticSuggestions(trimmed));
+        return;
+      }
       try {
         const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(trimmed)}`);
-        if (!res.ok) return;
+        if (!isJsonResponse(res)) {
+          setSuggestions(getStaticSuggestions(trimmed));
+          return;
+        }
         const data = await res.json();
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
       } catch {
-        // ignore
+        setSuggestions(getStaticSuggestions(trimmed));
       }
     }, 180);
     return () => clearTimeout(timer);

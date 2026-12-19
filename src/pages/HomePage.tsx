@@ -6,6 +6,13 @@ import type { ProductItem, ReviewItem } from '../types.ts';
 import { ProductCard } from '../components/ProductCard.tsx';
 import { SafeImage } from '../components/SafeImage.tsx';
 
+import {
+  isJsonResponse,
+  isStaticMode,
+  STATIC_PRODUCTS,
+  STATIC_REVIEWS,
+} from '../lib/staticCatalog.ts';
+
 function formatCountdown(targetIso?: string) {
   const target = targetIso ? new Date(targetIso).getTime() : Date.now() + 12 * 3600 * 1000;
   const diff = Math.max(0, target - Date.now());
@@ -35,19 +42,37 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     let active = true;
     (async () => {
+      if (isStaticMode()) {
+        if (active) {
+          setProducts(STATIC_PRODUCTS);
+          setReviews(STATIC_REVIEWS);
+          setLoading(false);
+        }
+        return;
+      }
       try {
         const [prodRes, revRes] = await Promise.all([
           fetch('/api/products?limit=24'),
           fetch('/api/reviews/recent'),
         ]);
-        const prodJson = prodRes.ok ? await prodRes.json() : { products: [] };
-        const revJson = revRes.ok ? await revRes.json() : { reviews: [] };
+        if (!isJsonResponse(prodRes)) {
+          if (active) {
+            setProducts(STATIC_PRODUCTS);
+            setReviews(STATIC_REVIEWS);
+          }
+          return;
+        }
+        const prodJson = await prodRes.json();
+        const revJson = isJsonResponse(revRes) ? await revRes.json() : { reviews: [] };
         if (active) {
           setProducts(prodJson.products ?? []);
           setReviews(revJson.reviews ?? []);
         }
-      } catch (err) {
-        console.error('Home load error:', err);
+      } catch {
+        if (active) {
+          setProducts(STATIC_PRODUCTS);
+          setReviews(STATIC_REVIEWS);
+        }
       } finally {
         if (active) setLoading(false);
       }

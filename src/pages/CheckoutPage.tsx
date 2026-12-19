@@ -7,6 +7,7 @@ import type { OrderView, PaymentMethodItem } from '../types.ts';
 import { InvoiceModal } from '../components/InvoiceModal.tsx';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { SingleImageUploader } from '../components/ImageUploader.tsx';
+import { isJsonResponse, isStaticMode } from '../lib/staticCatalog.ts';
 
 function logoHeightClass(size?: string): string {
   if (size === 'sm') return 'h-5 max-w-[64px]';
@@ -86,12 +87,20 @@ export const CheckoutPage: React.FC = () => {
   const handleApplyCoupon = async () => {
     setCouponError('');
     if (!couponInput.trim()) return;
+    if (isStaticMode()) {
+      setCouponError('Coupon verification requires the live backend server.');
+      return;
+    }
     try {
       const res = await fetch('/api/coupons/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: couponInput.trim(), subtotal: cartSubtotal }),
       });
+      if (!isJsonResponse(res)) {
+        setCouponError('Coupon verification requires the live backend server.');
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         setAppliedCoupon(null);
@@ -139,6 +148,14 @@ export const CheckoutPage: React.FC = () => {
       }
     }
 
+    if (isStaticMode()) {
+      notify(
+        'Online checkout requires the live server backend. Please place your order via WhatsApp or Call For Order.',
+        'info',
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await authFetch('/api/orders', {
@@ -165,6 +182,13 @@ export const CheckoutPage: React.FC = () => {
           })),
         }),
       });
+      if (!isJsonResponse(res)) {
+        notify(
+          'Online checkout requires the live server backend. Please place your order via WhatsApp or Call For Order.',
+          'info',
+        );
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         notify(data.error || 'Could not place order.', 'error');

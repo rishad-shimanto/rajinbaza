@@ -4,6 +4,11 @@ import { useStore } from '../context/StoreContext.tsx';
 import { localized } from '../lib/format.ts';
 import type { ProductItem } from '../types.ts';
 import { ProductCard } from '../components/ProductCard.tsx';
+import {
+  filterStaticProducts,
+  isJsonResponse,
+  isStaticMode,
+} from '../lib/staticCatalog.ts';
 
 export const ShopPage: React.FC = () => {
   const { bootstrap, lang, route, navigate } = useStore();
@@ -53,14 +58,50 @@ export const ShopPage: React.FC = () => {
         sp.set('page', String(page));
         sp.set('limit', String(limit));
 
+        if (isStaticMode()) {
+          const fallback = filterStaticProducts(sp);
+          if (active) {
+            setProducts(fallback.products);
+            setTotal(fallback.total);
+          }
+          return;
+        }
+
         const res = await fetch(`/api/products?${sp.toString()}`);
+        if (!isJsonResponse(res)) {
+          const fallback = filterStaticProducts(sp);
+          if (active) {
+            setProducts(fallback.products);
+            setTotal(fallback.total);
+          }
+          return;
+        }
         const data = await res.json();
         if (active) {
           setProducts(data.products ?? []);
           setTotal(Number(data.total ?? 0));
         }
-      } catch (err) {
-        console.error('Shop fetch error:', err);
+      } catch {
+        const sp = new URLSearchParams();
+        if (q.trim()) sp.set('q', q.trim());
+        if (category) sp.set('category', category);
+        if (brand) sp.set('brand', brand);
+        if (sort) sp.set('sort', sort);
+        if (minPrice) sp.set('minPrice', minPrice);
+        if (maxPrice) sp.set('maxPrice', maxPrice);
+        if (params.get('featured') === 'true') sp.set('featured', 'true');
+        if (params.get('bestseller') === 'true') sp.set('bestseller', 'true');
+        if (params.get('newarrival') === 'true') sp.set('newarrival', 'true');
+        if (params.get('flashsale') === 'true') sp.set('flashsale', 'true');
+        if (params.get('combo') === 'true') sp.set('combo', 'true');
+        if (params.get('discounted') === 'true') sp.set('discounted', 'true');
+        sp.set('page', String(page));
+        sp.set('limit', String(limit));
+        const fallback = filterStaticProducts(sp);
+        if (active) {
+          setProducts(fallback.products);
+          setTotal(fallback.total);
+        }
       } finally {
         if (active) setLoading(false);
       }

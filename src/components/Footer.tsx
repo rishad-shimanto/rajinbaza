@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext.tsx';
 import { localized, safeUrl } from '../lib/format.ts';
+import { isJsonResponse, isStaticMode } from '../lib/staticCatalog.ts';
 
 export const Footer: React.FC = () => {
   const { bootstrap, lang, navigate, notify } = useStore();
@@ -13,12 +14,27 @@ export const Footer: React.FC = () => {
     e.preventDefault();
     if (!email.trim()) return;
     setSubmitting(true);
+    if (isStaticMode()) {
+      setEmail('');
+      notify(
+        lang === 'bn'
+          ? 'নিউজলেটার সাবস্ক্রিপশন লাইভ সার্ভারে সংরক্ষিত হয়।'
+          : 'Newsletter signup requires the live server backend.',
+        'info',
+      );
+      setSubmitting(false);
+      return;
+    }
     try {
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
+      if (!isJsonResponse(res)) {
+        notify('Newsletter signup requires the live server backend.', 'info');
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         notify(data.error || 'Subscription failed.', 'error');

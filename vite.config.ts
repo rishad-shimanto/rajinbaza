@@ -5,7 +5,11 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const isPagesBuild =
+    process.env.GITHUB_PAGES === 'true' || process.env.GITHUB_ACTIONS === 'true';
+
   return {
+    base: process.env.VITE_BASE_URL || (isPagesBuild ? './' : '/'),
     plugins: [
       react(),
       tailwindcss(),

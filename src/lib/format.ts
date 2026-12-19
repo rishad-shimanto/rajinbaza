@@ -22,7 +22,12 @@ export function localized(lang: Lang, en?: string | null, bn?: string | null): s
 export function safeUrl(url?: string | null): string {
   if (!url) return '';
   const trimmed = url.trim();
-  if (trimmed.startsWith('/')) return trimmed;
+  if (trimmed.startsWith('/src/assets/')) {
+    const base = import.meta.env.BASE_URL || '/';
+    const prefix = base.endsWith('/') ? base : `${base}/`;
+    return `${prefix}${trimmed.slice(1)}`;
+  }
+  if (trimmed.startsWith('./') || trimmed.startsWith('/')) return trimmed;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
