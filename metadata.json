@@ -1,0 +1,6 @@
+{
+  "name": "RAJIN BAZAR",
+  "description": "Bangladesh's trusted online destination for pure organic honey, cold-pressed mustard oil, desi ghee, authentic spices, dates, nuts, and pantry staples with nationwide delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
