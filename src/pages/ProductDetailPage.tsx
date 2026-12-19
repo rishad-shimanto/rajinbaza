@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Heart, Minus, Phone, Plus, ShoppingBag, Star, Truck, ZoomIn } from 'lucide-react';
+import { Heart, Minus, Plus, ShoppingBag, Star, Truck, ZoomIn } from 'lucide-react';
 import { useStore } from '../context/StoreContext.tsx';
 import { authFetch } from '../lib/firebase.ts';
 import { getRecentlyViewedSlugs, pushRecentlyViewedSlug } from '../lib/cartSession.ts';
@@ -12,6 +12,14 @@ import {
   safeUrl,
 } from '../lib/format.ts';
 import {
+  buildWhatsAppHref,
+  buildWhatsAppOrderMessage,
+  DEFAULT_COUNTRY_CODE,
+  DEFAULT_WHATSAPP_MESSAGE_TEMPLATE,
+  formatTelHref,
+} from '../lib/contactButtons.ts';
+import { CallIconRenderer, WhatsAppIconRenderer } from '../components/OrderButtonIcon.tsx';
+import {
   getStaticProductBySlug,
   isJsonResponse,
   isStaticMode,
@@ -22,34 +30,29 @@ import { SafeImage } from '../components/SafeImage.tsx';
 import { ProductCard } from '../components/ProductCard.tsx';
 
 const DEFAULT_PDP_SETTINGS: ProductPageSettings = {
-  whatsappNumber: '8801700000000',
-  callPhoneNumber: '+880 1700-000000',
+  whatsappEnabled: true,
+  whatsappNumber: '',
+  whatsappCountryCode: DEFAULT_COUNTRY_CODE,
+  whatsappLabel: 'Order On WhatsApp',
+  whatsappBg: '#16A34A',
+  whatsappIcon: 'whatsapp',
+  whatsappMessageTemplate: DEFAULT_WHATSAPP_MESSAGE_TEMPLATE,
+  callEnabled: true,
+  callPhoneNumber: '',
+  callLabel: 'Call For Order',
+  callBg: '#1E3A8A',
+  callIcon: 'phone',
   showBrand: true,
   addToCartLabel: 'ADD TO CART',
   addToCartBg: '#F97316',
   buyNowLabel: 'BUY NOW',
   buyNowBg: '#14532D',
-  whatsappLabel: 'Order On WhatsApp',
-  whatsappBg: '#16A34A',
-  callLabel: 'Call For Order',
-  callBg: '#1E3A8A',
 };
 
 function safeHex(val: string | undefined, fallback: string): string {
   if (val && /^#[0-9A-Fa-f]{6}$/.test(val.trim())) return val.trim();
   return fallback;
 }
-
-const WhatsAppIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-    className={className}
-  >
-    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.21 8.21 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 2.2 0 4.27.86 5.82 2.42a8.18 8.18 0 0 1 2.41 5.83c.02 4.54-3.68 8.23-8.22 8.23Zm4.52-6.16c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.57.12.17 1.75 2.67 4.24 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.17-.48-.29Z" />
-  </svg>
-);
 
 export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
   const {
@@ -187,8 +190,6 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
 
   const pdp: ProductPageSettings = {
     ...DEFAULT_PDP_SETTINGS,
-    whatsappNumber: bootstrap?.site?.whatsapp || DEFAULT_PDP_SETTINGS.whatsappNumber,
-    callPhoneNumber: bootstrap?.site?.phone || DEFAULT_PDP_SETTINGS.callPhoneNumber,
     ...(bootstrap?.productPage ?? {}),
   };
 
@@ -209,20 +210,27 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
       : images[selectedImageIdx]?.url;
 
   const productTitle = localized(lang, product.nameEn, product.nameBn);
-  const waDigits = (pdp.whatsappNumber || bootstrap?.site?.whatsapp || '').replace(/\D+/g, '');
-  const waMessage = [
-    `Hello RAJIN BAZAR, I would like to order:`,
-    `Product: ${product.nameEn}${activeVariant ? ` (${activeVariant.label})` : ''}`,
-    `Quantity: ${clampedQty}`,
-    `Price: ${formatBdt(price)} each`,
-    `Total: ${formatBdt(price * clampedQty)}`,
-  ].join('\n');
-  const waHref = waDigits
-    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}`
-    : `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+  const displayProductName = `${productTitle}${activeVariant ? ` (${activeVariant.label})` : ''}`;
+  const currentProductUrl = typeof window !== 'undefined' ? window.location.href : '';
 
-  const telClean = (pdp.callPhoneNumber || bootstrap?.site?.phone || '').replace(/[^+\d]/g, '');
-  const telHref = telClean ? `tel:${telClean}` : '#';
+  const waMessage = buildWhatsAppOrderMessage(pdp.whatsappMessageTemplate, {
+    productName: displayProductName,
+    productPrice: formatBdt(price),
+    quantity: clampedQty,
+    productLink: currentProductUrl,
+    total: formatBdt(price * clampedQty),
+  });
+  const waHref = buildWhatsAppHref(
+    pdp.whatsappNumber,
+    pdp.whatsappCountryCode || DEFAULT_COUNTRY_CODE,
+    waMessage,
+  );
+  const telHref = formatTelHref(
+    pdp.callPhoneNumber,
+    pdp.whatsappCountryCode || DEFAULT_COUNTRY_CODE,
+  );
+  const showWhatsAppBtn = pdp.whatsappEnabled !== false && Boolean(waHref);
+  const showCallBtn = pdp.callEnabled !== false && Boolean(telHref);
 
   const handleBuyNow = async () => {
     if (stock <= 0) return;
@@ -449,7 +457,7 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
               )}
             </div>
 
-            {/* 4 Action Buttons in Exact 2-Column Grid */}
+            {/* 4 Action Buttons in 2-Column Grid (hides WhatsApp/Call if disabled or number empty) */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               {/* Row 1, Left: ADD TO CART */}
               <button
@@ -475,26 +483,34 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
               </button>
 
               {/* Row 2, Left: Order On WhatsApp */}
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ backgroundColor: safeHex(pdp.whatsappBg, '#16A34A') }}
-                className="h-12 px-3 rounded-lg text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 hover:brightness-95 active:scale-[0.99] transition-all shadow-xs"
-              >
-                <WhatsAppIcon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{pdp.whatsappLabel || 'Order On WhatsApp'}</span>
-              </a>
+              {showWhatsAppBtn && (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ backgroundColor: safeHex(pdp.whatsappBg, '#16A34A') }}
+                  className={`h-12 px-3 rounded-lg text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 hover:brightness-95 active:scale-[0.99] transition-all shadow-xs ${
+                    showCallBtn ? '' : 'col-span-2'
+                  }`}
+                >
+                  <WhatsAppIconRenderer icon={pdp.whatsappIcon || 'whatsapp'} className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{pdp.whatsappLabel || 'Order On WhatsApp'}</span>
+                </a>
+              )}
 
               {/* Row 2, Right: Call For Order */}
-              <a
-                href={telHref}
-                style={{ backgroundColor: safeHex(pdp.callBg, '#1E3A8A') }}
-                className="h-12 px-3 rounded-lg text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 hover:brightness-95 active:scale-[0.99] transition-all shadow-xs"
-              >
-                <Phone className="w-4 h-4 shrink-0" />
-                <span className="truncate">{pdp.callLabel || 'Call For Order'}</span>
-              </a>
+              {showCallBtn && (
+                <a
+                  href={telHref}
+                  style={{ backgroundColor: safeHex(pdp.callBg, '#1E3A8A') }}
+                  className={`h-12 px-3 rounded-lg text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 hover:brightness-95 active:scale-[0.99] transition-all shadow-xs ${
+                    showWhatsAppBtn ? '' : 'col-span-2'
+                  }`}
+                >
+                  <CallIconRenderer icon={pdp.callIcon || 'phone'} className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{pdp.callLabel || 'Call For Order'}</span>
+                </a>
+              )}
             </div>
 
             {/* Brand Row Below Buttons */}

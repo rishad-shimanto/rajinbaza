@@ -6,6 +6,7 @@ import type {
   ReviewItem,
 } from '../types.ts';
 import { effectivePrice } from './format.ts';
+import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATE } from './contactButtons.ts';
 
 const HERO_PANTRY = '/src/assets/images/hero_organic_pantry_1797673772877.jpg';
 const HERO_SPICES = '/src/assets/images/hero_spices_harvest_1797673772913.jpg';
@@ -15,17 +16,23 @@ const IMG_GHEE = '/src/assets/images/product_desi_ghee_1797673771713.jpg';
 const IMG_DATES = '/src/assets/images/product_medjool_dates_1797673773396.jpg';
 
 const STATIC_PRODUCT_PAGE: ProductPageSettings = {
-  whatsappNumber: '8801700000000',
-  callPhoneNumber: '+880 1700-000000',
+  whatsappEnabled: true,
+  whatsappNumber: '',
+  whatsappCountryCode: '+880',
+  whatsappLabel: 'Order On WhatsApp',
+  whatsappBg: '#16A34A',
+  whatsappIcon: 'whatsapp',
+  whatsappMessageTemplate: DEFAULT_WHATSAPP_MESSAGE_TEMPLATE,
+  callEnabled: true,
+  callPhoneNumber: '',
+  callLabel: 'Call For Order',
+  callBg: '#1E3A8A',
+  callIcon: 'phone',
   showBrand: true,
   addToCartLabel: 'ADD TO CART',
   addToCartBg: '#F97316',
   buyNowLabel: 'BUY NOW',
   buyNowBg: '#14532D',
-  whatsappLabel: 'Order On WhatsApp',
-  whatsappBg: '#16A34A',
-  callLabel: 'Call For Order',
-  callBg: '#1E3A8A',
 };
 
 let staticModeActive = false;
@@ -52,8 +59,8 @@ export function getStaticBootstrap(): BootstrapPayload {
       announcementEn:
         'Free delivery inside Dhaka on orders over ৳2,000 · Nationwide Cash on Delivery',
       announcementBn: '৳২,০০০+ অর্ডারে ঢাকায় ফ্রি ডেলিভারি · সারাদেশে ক্যাশ অন ডেলিভারি',
-      phone: '+880 1700-000000',
-      whatsapp: '8801700000000',
+      phone: '',
+      whatsapp: '',
       email: 'support@rajinbazar.com.bd',
       address: 'House 24, Road 11, Banani, Dhaka-1213, Bangladesh',
       currency: 'BDT',

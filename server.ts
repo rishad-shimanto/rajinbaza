@@ -96,8 +96,8 @@ const DEFAULT_SITE = {
   taglineBn: 'খাঁটি অর্গানিক খাবার ও নিত্যপ্রয়োজনীয় পণ্য',
   announcementEn: 'Free delivery inside Dhaka on orders over ৳2,000 · Nationwide Cash on Delivery',
   announcementBn: '৳২,০০০+ অর্ডারে ঢাকায় ফ্রি ডেলিভারি · সারাদেশে ক্যাশ অন ডেলিভারি',
-  phone: '+880 1700-000000',
-  whatsapp: '8801700000000',
+  phone: '',
+  whatsapp: '',
   email: 'support@rajinbazar.com.bd',
   address: 'House 24, Road 11, Banani, Dhaka-1213, Bangladesh',
   currency: 'BDT',
@@ -126,32 +126,82 @@ const DEFAULT_HOMEPAGE = {
   flashSaleEndIso: new Date(Date.now() + 18 * 60 * 60 * 1000).toISOString(),
 };
 
+const DEFAULT_WHATSAPP_TEMPLATE = [
+  'Hello, I want to order this product.',
+  '',
+  'Product Name: {product_name}',
+  'Product Price: {product_price}',
+  'Quantity: {quantity}',
+  'Product Link: {product_link}',
+  '',
+  'Please confirm my order.',
+].join('\n');
+
+function isValidOptionalPhone(val: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed) return true;
+  if (!/^\+?[\d\s\-()]+$/.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D+/g, '');
+  return digits.length >= 7 && digits.length <= 15;
+}
+
 const DEFAULT_PRODUCT_PAGE = {
-  whatsappNumber: '8801700000000',
-  callPhoneNumber: '+880 1700-000000',
+  whatsappEnabled: true,
+  whatsappNumber: '',
+  whatsappCountryCode: '+880',
+  whatsappLabel: 'Order On WhatsApp',
+  whatsappBg: '#16A34A',
+  whatsappIcon: 'whatsapp',
+  whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE,
+  callEnabled: true,
+  callPhoneNumber: '',
+  callLabel: 'Call For Order',
+  callBg: '#1E3A8A',
+  callIcon: 'phone',
   showBrand: true,
   addToCartLabel: 'ADD TO CART',
   addToCartBg: '#F97316',
   buyNowLabel: 'BUY NOW',
   buyNowBg: '#14532D',
-  whatsappLabel: 'Order On WhatsApp',
-  whatsappBg: '#16A34A',
-  callLabel: 'Call For Order',
-  callBg: '#1E3A8A',
 };
 
 const productPageSettingsSchema = z.object({
-  whatsappNumber: z.string().max(40).default('8801700000000'),
-  callPhoneNumber: z.string().max(40).default('+880 1700-000000'),
+  whatsappEnabled: z.boolean().default(true),
+  whatsappNumber: z
+    .string()
+    .trim()
+    .max(40)
+    .default('')
+    .refine(isValidOptionalPhone, 'Invalid WhatsApp phone number format (use 7–15 digits).'),
+  whatsappCountryCode: z
+    .string()
+    .trim()
+    .max(6)
+    .default('+880')
+    .refine((v) => !v || /^\+?\d{1,4}$/.test(v), 'Invalid country code (e.g. +880).'),
+  whatsappLabel: z.string().trim().min(1).max(50).default('Order On WhatsApp'),
+  whatsappBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'WhatsApp color must be a 6-digit hex code.').default('#16A34A'),
+  whatsappIcon: z
+    .enum(['whatsapp', 'message-circle', 'message-square', 'send', 'none'])
+    .default('whatsapp'),
+  whatsappMessageTemplate: z.string().max(1500).default(DEFAULT_WHATSAPP_TEMPLATE),
+  callEnabled: z.boolean().default(true),
+  callPhoneNumber: z
+    .string()
+    .trim()
+    .max(40)
+    .default('')
+    .refine(isValidOptionalPhone, 'Invalid Call phone number format (use 7–15 digits).'),
+  callLabel: z.string().trim().min(1).max(50).default('Call For Order'),
+  callBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Call color must be a 6-digit hex code.').default('#1E3A8A'),
+  callIcon: z
+    .enum(['phone', 'phone-call', 'phone-forwarded', 'headset', 'none'])
+    .default('phone'),
   showBrand: z.boolean().default(true),
-  addToCartLabel: z.string().min(1).max(40).default('ADD TO CART'),
-  addToCartBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#F97316'),
-  buyNowLabel: z.string().min(1).max(40).default('BUY NOW'),
-  buyNowBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#14532D'),
-  whatsappLabel: z.string().min(1).max(40).default('Order On WhatsApp'),
-  whatsappBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#16A34A'),
-  callLabel: z.string().min(1).max(40).default('Call For Order'),
-  callBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#1E3A8A'),
+  addToCartLabel: z.string().trim().min(1).max(50).default('ADD TO CART'),
+  addToCartBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Add to Cart color must be a 6-digit hex code.').default('#F97316'),
+  buyNowLabel: z.string().trim().min(1).max(50).default('BUY NOW'),
+  buyNowBg: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Buy Now color must be a 6-digit hex code.').default('#14532D'),
 });
 
 function safeImageUrl(val: unknown): string {
@@ -2660,7 +2710,10 @@ app.patch('/api/admin/settings/:key', requireAuth, requireAdmin, async (req, res
     if (key === 'product_page') {
       const parsed = productPageSettingsSchema.safeParse(req.body);
       if (!parsed.success) {
-        res.status(400).json({ error: 'Invalid product page settings. Colors must be valid 6-digit hex codes.' });
+        const firstIssue = parsed.error.issues[0]?.message;
+        res.status(400).json({
+          error: firstIssue || 'Invalid Contact & Order Button settings.',
+        });
         return;
       }
       value = parsed.data;

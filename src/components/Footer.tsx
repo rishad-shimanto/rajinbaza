@@ -3,6 +3,7 @@ import { MessageCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext.tsx';
 import { localized, safeUrl } from '../lib/format.ts';
 import { isJsonResponse, isStaticMode } from '../lib/staticCatalog.ts';
+import { buildWhatsAppHref, DEFAULT_COUNTRY_CODE } from '../lib/contactButtons.ts';
 
 export const Footer: React.FC = () => {
   const { bootstrap, lang, navigate, notify } = useStore();
@@ -49,8 +50,16 @@ export const Footer: React.FC = () => {
     }
   };
 
-  const whatsappNum = (site?.whatsapp || '8801700000000').replace(/\D/g, '');
-  const waHref = `https://wa.me/${whatsappNum}`;
+  const pdp = bootstrap?.productPage;
+  const waHref =
+    pdp?.whatsappEnabled !== false
+      ? buildWhatsAppHref(
+          pdp?.whatsappNumber,
+          pdp?.whatsappCountryCode || DEFAULT_COUNTRY_CODE,
+        )
+      : '';
+  const displayPhone =
+    (pdp?.callEnabled !== false && pdp?.callPhoneNumber?.trim()) || '';
 
   return (
     <footer className="no-print bg-[#0A2A16] text-white/90 mt-20">
@@ -119,7 +128,7 @@ export const Footer: React.FC = () => {
           </h4>
           <div className="space-y-2 text-sm text-white/75">
             <p>{site?.address || 'Banani, Dhaka-1213, Bangladesh'}</p>
-            <p className="font-mono">{site?.phone || '+880 1700-000000'}</p>
+            {displayPhone && <p className="font-mono">{displayPhone}</p>}
             <p>{site?.email || 'support@rajinbazar.com.bd'}</p>
             <div className="flex items-center gap-4 pt-2 text-xs">
               {safeUrl(site?.facebookUrl) && (
@@ -194,17 +203,19 @@ export const Footer: React.FC = () => {
         </div>
       </div>
 
-      {/* WhatsApp Support Link */}
-      <a
-        href={waHref}
-        target="_blank"
-        rel="noreferrer"
-        className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#15803D] text-white text-xs font-medium shadow-lg hover:bg-[#14532D] transition-colors"
-        aria-label="Chat on WhatsApp"
-      >
-        <MessageCircle className="w-4 h-4" />
-        <span className="hidden sm:inline">WhatsApp</span>
-      </a>
+      {/* WhatsApp Support Link — only shown when enabled with a saved number */}
+      {waHref && (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noreferrer"
+          className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#15803D] text-white text-xs font-medium shadow-lg hover:bg-[#14532D] transition-colors"
+          aria-label="Chat on WhatsApp"
+        >
+          <MessageCircle className="w-4 h-4" />
+          <span className="hidden sm:inline">WhatsApp</span>
+        </a>
+      )}
     </footer>
   );
 };

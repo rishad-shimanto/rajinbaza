@@ -43,17 +43,23 @@ export interface HomepageSettings {
 }
 
 export interface ProductPageSettings {
+  whatsappEnabled: boolean;
   whatsappNumber: string;
+  whatsappCountryCode: string;
+  whatsappLabel: string;
+  whatsappBg: string;
+  whatsappIcon: string;
+  whatsappMessageTemplate: string;
+  callEnabled: boolean;
   callPhoneNumber: string;
+  callLabel: string;
+  callBg: string;
+  callIcon: string;
   showBrand: boolean;
   addToCartLabel: string;
   addToCartBg: string;
   buyNowLabel: string;
   buyNowBg: string;
-  whatsappLabel: string;
-  whatsappBg: string;
-  callLabel: string;
-  callBg: string;
 }
 
 export interface PaymentGatewayInfo {

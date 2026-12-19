@@ -146,6 +146,7 @@ export const AdminPage: React.FC = () => {
   const [shippingForm, setShippingForm] = useState<ShippingSettings | null>(null);
   const [homepageForm, setHomepageForm] = useState<HomepageSettings | null>(null);
   const [productPageForm, setProductPageForm] = useState<ProductPageSettings | null>(null);
+  const [settingsTab, setSettingsTab] = useState<'general' | 'contact_buttons'>('general');
   const [invoiceOrder, setInvoiceOrder] = useState<OrderView | null>(null);
 
   const [orderSearch, setOrderSearch] = useState('');
@@ -308,7 +309,8 @@ export const AdminPage: React.FC = () => {
       await Promise.all([loadAll(), refreshBootstrap()]);
       notify('Settings saved to database.');
     } else {
-      notify('Failed to save settings.', 'error');
+      const data = await res.json().catch(() => ({}));
+      notify(data.error || 'Failed to save settings.', 'error');
     }
   };
 
@@ -1245,77 +1247,119 @@ export const AdminPage: React.FC = () => {
           </div>
         )}
 
-        {section === 'settings' && siteForm && (
-          <div className="space-y-5 max-w-2xl">
-            <h2 className="text-xl font-bold text-[#16211A]">Website Settings</h2>
-            <div className="bg-white border border-[#E1E8E3] rounded-xl p-6 space-y-4 text-sm">
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-[#526157]">Website Name</label>
-                  <input
-                    value={siteForm.siteName}
-                    onChange={(e) => setSiteForm({ ...siteForm, siteName: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-[#526157]">Support Phone</label>
-                  <input
-                    value={siteForm.phone}
-                    onChange={(e) => setSiteForm({ ...siteForm, phone: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] font-mono mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-[#526157]">WhatsApp Number</label>
-                  <input
-                    value={siteForm.whatsapp}
-                    onChange={(e) => setSiteForm({ ...siteForm, whatsapp: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] font-mono mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-[#526157]">Email</label>
-                  <input
-                    value={siteForm.email}
-                    onChange={(e) => setSiteForm({ ...siteForm, email: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
-                  />
-                </div>
-              </div>
+        {section === 'settings' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E1E8E3] pb-4">
               <div>
-                <label className="text-xs font-medium text-[#526157]">Announcement Bar (EN)</label>
-                <input
-                  value={siteForm.announcementEn}
-                  onChange={(e) => setSiteForm({ ...siteForm, announcementEn: e.target.value })}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
-                />
+                <h2 className="text-xl font-bold text-[#16211A]">Website Settings</h2>
+                <p className="text-xs text-[#526157] mt-0.5">
+                  Manage general store information and Contact &amp; Order Button settings.
+                </p>
               </div>
-              <div>
-                <label className="text-xs font-medium text-[#526157]">Business Address</label>
-                <input
-                  value={siteForm.address}
-                  onChange={(e) => setSiteForm({ ...siteForm, address: e.target.value })}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
-                />
+              <div className="inline-flex rounded-lg border border-[#E1E8E3] bg-white p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab('general')}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    settingsTab === 'general'
+                      ? 'bg-[#14532D] text-white'
+                      : 'text-[#526157] hover:bg-[#F7F9F7]'
+                  }`}
+                >
+                  General Settings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab('contact_buttons')}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    settingsTab === 'contact_buttons'
+                      ? 'bg-[#14532D] text-white'
+                      : 'text-[#526157] hover:bg-[#F7F9F7]'
+                  }`}
+                >
+                  Contact &amp; Order Buttons
+                </button>
               </div>
-              <div>
-                <label className="text-xs font-medium text-[#526157]">Footer Description</label>
-                <textarea
-                  rows={2}
-                  value={siteForm.footerTextEn}
-                  onChange={(e) => setSiteForm({ ...siteForm, footerTextEn: e.target.value })}
-                  className="w-full p-3 rounded-lg border border-[#E1E8E3] mt-1"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => void saveSettings('site', siteForm)}
-                className="px-5 py-2.5 rounded-lg bg-[#14532D] text-white text-xs font-semibold cursor-pointer"
-              >
-                Save Website Settings
-              </button>
             </div>
+
+            {settingsTab === 'contact_buttons' && productPageForm && (
+              <AdminProductPageSettingsPanel
+                mode="contact_only"
+                value={productPageForm}
+                onChange={setProductPageForm}
+                onSave={async () => {
+                  await saveSettings('product_page', productPageForm);
+                }}
+              />
+            )}
+
+            {settingsTab === 'general' && siteForm && (
+              <div className="max-w-2xl bg-white border border-[#E1E8E3] rounded-xl p-6 space-y-4 text-sm">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-medium text-[#526157]">Website Name</label>
+                    <input
+                      value={siteForm.siteName}
+                      onChange={(e) => setSiteForm({ ...siteForm, siteName: e.target.value })}
+                      className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-[#526157]">Email</label>
+                    <input
+                      value={siteForm.email}
+                      onChange={(e) => setSiteForm({ ...siteForm, email: e.target.value })}
+                      className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
+                    />
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[#F7F9F7] border border-[#E1E8E3] px-4 py-3 text-xs text-[#526157] flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    WhatsApp &amp; Call For Order numbers are managed in{' '}
+                    <strong className="text-[#16211A]">Contact &amp; Order Buttons</strong>.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsTab('contact_buttons')}
+                    className="font-semibold text-[#14532D] hover:underline cursor-pointer"
+                  >
+                    Open Contact &amp; Order Buttons
+                  </button>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-[#526157]">Announcement Bar (EN)</label>
+                  <input
+                    value={siteForm.announcementEn}
+                    onChange={(e) => setSiteForm({ ...siteForm, announcementEn: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-[#526157]">Business Address</label>
+                  <input
+                    value={siteForm.address}
+                    onChange={(e) => setSiteForm({ ...siteForm, address: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E1E8E3] mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-[#526157]">Footer Description</label>
+                  <textarea
+                    rows={2}
+                    value={siteForm.footerTextEn}
+                    onChange={(e) => setSiteForm({ ...siteForm, footerTextEn: e.target.value })}
+                    className="w-full p-3 rounded-lg border border-[#E1E8E3] mt-1"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void saveSettings('site', siteForm)}
+                  className="px-5 py-2.5 rounded-lg bg-[#14532D] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Save Website Settings
+                </button>
+              </div>
+            )}
           </div>
         )}
 
